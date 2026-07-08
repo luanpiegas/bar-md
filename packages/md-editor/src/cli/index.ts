@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { resolve, relative, join } from "node:path";
 import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
+import { dump as yamlDump } from "js-yaml";
 import { loadConfig, type ResolvedConfig } from "../config/loader.js";
 import { serveEditor } from "../server/index.js";
 import { VERSION } from "../index.js";
@@ -117,35 +118,33 @@ export default defineConfig({
 function generateDefaultTemplate(cfg: ResolvedConfig): string {
   const today = new Date().toISOString().slice(0, 10);
   const fields = cfg.frontmatter ?? [];
-  const lines: string[] = ["---"];
+  const data: Record<string, unknown> = {};
 
   for (const field of fields) {
     const name = field.name;
     if (name === "title") {
-      lines.push(`title: "Untitled"`);
+      data[name] = "Untitled";
     } else if (name === "description") {
-      lines.push(`description: ""`);
+      data[name] = "";
     } else if (name === "pubDate" || name === "date") {
-      lines.push(`${name}: ${today}`);
+      data[name] = today;
     } else if (name === "draft") {
-      lines.push(`draft: true`);
-    } else if (name === "tags") {
-      lines.push(`tags: []`);
+      data[name] = true;
+    } else if (name === "tags" || field.type === "tags") {
+      data[name] = [];
     } else if (name === "author") {
-      lines.push(`author: ""`);
+      data[name] = "";
     } else if (field.type === "boolean") {
-      lines.push(`${name}: false`);
-    } else if (field.type === "tags") {
-      lines.push(`${name}: []`);
+      data[name] = field.default ?? false;
     } else if (field.default !== undefined) {
-      lines.push(`${name}: ${JSON.stringify(field.default)}`);
+      data[name] = field.default;
     } else {
-      lines.push(`${name}: ""`);
+      data[name] = "";
     }
   }
 
-  lines.push("---", "", "Start writing here.");
-  return lines.join("\n") + "\n";
+  const yamlStr = yamlDump(data, { indent: 2, lineWidth: 120, noRefs: true });
+  return `---\n${yamlStr}---\n\nStart writing here.\n`;
 }
 
 async function startServer(projectRoot: string, openFile?: string): Promise<void> {

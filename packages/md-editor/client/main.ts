@@ -3,6 +3,9 @@ import { createEditorState, createEditorView } from "./editor.js";
 import { api } from "./api.js";
 import { WSClient } from "./ws.js";
 import { countWords, readingTime } from "./utils.js";
+import { el } from "./dom.js";
+import { parseFrontmatter, serializeFrontmatter, type FrontmatterData } from "./frontmatter.js";
+import { FrontmatterForm } from "./frontmatter-form.js";
 import type { ServerConfig, FileContent } from "../src/server/types.js";
 
 // === State ===
@@ -16,11 +19,15 @@ let lastSavedContent = "";
 let viewMode: "editor" | "split" | "preview" = "editor";
 let previewUrl: string | null = null;
 let previewProvider: string | null = null;
+let fmForm: FrontmatterForm | null = null;
+let fmData: FrontmatterData = {};
+let bodyContent = "";
 
 interface Shell {
   toolbar: HTMLElement;
   editorPane: HTMLElement;
   editorInner: HTMLElement;
+  editorScroll: HTMLElement;
   previewPane: HTMLElement;
   previewFrame: HTMLIFrameElement;
   previewToolbar: HTMLElement;
@@ -34,24 +41,6 @@ interface Shell {
 }
 
 type ViewMode = "editor" | "split" | "preview";
-
-// === DOM helpers ===
-function el<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  attrs: Record<string, string> = {},
-  children: (Node | string)[] = [],
-): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    if (k === "class") node.className = v;
-    else if (k === "html") node.innerHTML = v;
-    else node.setAttribute(k, v);
-  }
-  for (const child of children) {
-    node.append(typeof child === "string" ? document.createTextNode(child) : child);
-  }
-  return node;
-}
 
 // === Theme ===
 function initTheme(): void {
@@ -84,7 +73,6 @@ function buildShell(): Shell {
   // === Toolbar ===
   const filenameEl = el("div", { class: "toolbar-file" });
 
-  // View mode toggle group
   const btnEditor = el("button", {
     class: "toolbar-btn view-mode-btn active",
     "data-mode": "editor",
@@ -113,7 +101,6 @@ function buildShell(): Shell {
     preview: btnPreview,
   };
 
-  // Theme toggle
   const themeBtn = el("button", {
     class: "theme-toggle",
     "aria-label": "Toggle theme",
@@ -131,7 +118,8 @@ function buildShell(): Shell {
 
   // === Editor pane ===
   const editorInner = el("div", { class: "editor-pane-inner" });
-  const editorPane = el("div", { class: "editor-pane" }, [editorInner]);
+  const editorScroll = el("div", { class: "editor-scroll" }, [editorInner]);
+  const editorPane = el("div", { class: "editor-pane" }, [editorScroll]);
 
   // === Preview pane ===
   const previewFrame = el("iframe", {
@@ -168,7 +156,6 @@ function buildShell(): Shell {
     el("div", { class: "preview-frame-wrap" }, [previewFrame]),
   ]);
 
-  // === Content area (editor + preview side by side) ===
   const contentArea = el("div", { class: "content-area" }, [editorPane, previewPane]);
 
   // === Status bar ===
@@ -193,6 +180,7 @@ function buildShell(): Shell {
     toolbar,
     editorPane,
     editorInner,
+    editorScroll,
     previewPane,
     previewFrame,
     previewToolbar,
@@ -205,13 +193,11 @@ function buildShell(): Shell {
     viewModeBtns,
   };
 
-  // Wire view mode buttons
   for (const [mode, btn] of Object.entries(viewModeBtns)) {
     btn.addEventListener("click", () => setViewMode(mode as ViewMode, shell));
   }
   refreshBtn.addEventListener("click", () => refreshPreview(shell));
 
-  // Restore last view mode
   const savedMode = localStorage.getItem("md-editor-view-mode") as ViewMode | null;
   if (savedMode && savedMode !== "editor") {
     setViewMode(savedMode, shell);
@@ -246,7 +232,6 @@ function setViewMode(mode: ViewMode, shell: Shell): void {
     refreshPreview(shell);
   }
 
-  // Focus editor when switching to editor or split
   if (mode === "editor" || mode === "split") {
     setTimeout(() => view?.focus(), 50);
   }
@@ -265,7 +250,6 @@ async function loadPreviewUrl(shell: Shell, filePath: string): Promise<void> {
         refreshPreview(shell);
       }
     } else {
-      // Try static render
       statusEl.textContent = result.provider === "static" ? "static preview" : "no preview available";
       if (result.provider === "static") {
         previewUrl = "__STATIC__" + filePath;
@@ -293,7 +277,6 @@ async function refreshPreview(shell: Shell): Promise<void> {
   if (!previewUrl || !currentFile) return;
 
   if (previewUrl.startsWith("__STATIC__")) {
-    // Static render via API
     try {
       const res = await fetch("/api/preview/render?token=" + getToken(), {
         method: "POST",
@@ -304,15 +287,7 @@ async function refreshPreview(shell: Shell): Promise<void> {
       shell.previewFrame.srcdoc = html;
     } catch {}
   } else {
-    // Iframe the dev server — reload by reassigning src
-    const current = shell.previewFrame.src;
-    // Use a cache-busting param to force reload (HMR may already handle this,
-    // but this ensures a refresh on manual button click)
-    if (current && current !== "about:blank") {
-      shell.previewFrame.src = previewUrl;
-    } else {
-      shell.previewFrame.src = previewUrl;
-    }
+    shell.previewFrame.src = previewUrl;
   }
 }
 
@@ -348,20 +323,26 @@ function updateFilename(filenameEl: HTMLElement, path: string): void {
   filenameEl.innerHTML = `<span class="filename">${name}</span>${dir ? `<span class="filepath">${dir}/</span>` : ""}`;
 }
 
+// === Full content (frontmatter + body) ===
+function getFullContent(): string {
+  return serializeFrontmatter(fmData, bodyContent);
+}
+
 // === Autosave ===
-function scheduleSave(path: string, content: string, shell: Shell): void {
-  if (content === lastSavedContent) return;
+function scheduleSave(path: string, shell: Shell): void {
+  const fullContent = getFullContent();
+  if (fullContent === lastSavedContent) return;
   isDirty = true;
   setSaveStatus(shell.saveStatusEl, "saving", "Saving…");
 
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = setTimeout(async () => {
     try {
+      const content = getFullContent();
       await api.saveFile(path, content);
       lastSavedContent = content;
       isDirty = false;
       setSaveStatus(shell.saveStatusEl, "saved", "Saved");
-      // Preview refresh is handled by WS "preview-refresh" message
     } catch (err) {
       setSaveStatus(shell.saveStatusEl, "error", `Error: ${(err as Error).message}`);
     }
@@ -377,7 +358,6 @@ async function main(): Promise<void> {
 
   const shell = buildShell();
 
-  // Show loading state
   shell.editorInner.append(el("div", { class: "loading" }, ["Loading…"]));
 
   // Fetch config
@@ -416,7 +396,14 @@ async function main(): Promise<void> {
   currentFile = file;
   lastSavedContent = file.content;
   updateFilename(shell.filenameEl, file.path);
-  updateStats(shell.wordCountEl, shell.readingTimeEl, file.content);
+
+  // Parse frontmatter from file content
+  const parsed = parseFrontmatter(file.content);
+  fmData = parsed.frontmatter;
+  bodyContent = parsed.body;
+
+  // Stats are based on body only
+  updateStats(shell.wordCountEl, shell.readingTimeEl, bodyContent);
 
   // Load preview URL
   loadPreviewUrl(shell, file.path);
@@ -424,10 +411,24 @@ async function main(): Promise<void> {
   // Remove loading indicator
   shell.editorInner.querySelector(".loading")?.remove();
 
-  // Create editor
-  const state = createEditorState(file.content, (doc) => {
+  // Build frontmatter form (inserted above the editor inside editorScroll)
+  if (config.frontmatter && config.frontmatter.length > 0) {
+    fmForm = new FrontmatterForm(
+      shell.editorScroll,
+      config.frontmatter,
+      fmData,
+      (data) => {
+        fmData = data;
+        scheduleSave(file.path, shell);
+      },
+    );
+  }
+
+  // Create editor — only the body, not frontmatter
+  const state = createEditorState(bodyContent, (doc) => {
+    bodyContent = doc;
     updateStats(shell.wordCountEl, shell.readingTimeEl, doc);
-    scheduleSave(file.path, doc, shell);
+    scheduleSave(file.path, shell);
   });
   view = createEditorView(shell.editorInner, state);
   view.focus();
@@ -440,22 +441,26 @@ async function main(): Promise<void> {
   ws.on((msg) => {
     if (msg.type === "file-changed" && msg.path === file.path) {
       if (!isDirty && view) {
+        // Re-parse and update both form and editor
+        const reparsed = parseFrontmatter(msg.content);
+        fmData = reparsed.frontmatter;
+        bodyContent = reparsed.body;
+        fmForm?.updateData(fmData);
+
         const selection = view.state.selection;
-        const newState = createEditorState(msg.content, (doc) => {
+        const newState = createEditorState(bodyContent, (doc) => {
+          bodyContent = doc;
           updateStats(shell.wordCountEl, shell.readingTimeEl, doc);
-          scheduleSave(file.path, doc, shell);
+          scheduleSave(file.path, shell);
         });
         view.setState(newState);
         try { view.dispatch({ selection }); } catch {}
         lastSavedContent = msg.content;
-        updateStats(shell.wordCountEl, shell.readingTimeEl, msg.content);
+        updateStats(shell.wordCountEl, shell.readingTimeEl, bodyContent);
       } else if (isDirty) {
         setSaveStatus(shell.saveStatusEl, "error", "File changed on disk — save to overwrite or reload");
       }
     } else if (msg.type === "preview-refresh" && msg.path === file.path) {
-      // After a save, the dev server HMR should update. For manual refresh,
-      // we reload the iframe. The HMR from astro dev typically handles this
-      // automatically, so we only force-reload for the static provider.
       if (previewUrl?.startsWith("__STATIC__") && (viewMode === "split" || viewMode === "preview")) {
         refreshPreview(shell);
       }
