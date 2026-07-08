@@ -7,11 +7,11 @@
     "apps/*"
   ],
   "scripts": {
-    "dev": "bun --cwd packages/md-editor run dev",
-    "dev:editor": "bun --cwd packages/md-editor run dev",
-    "dev:astro": "bun --cwd apps/astro-test run dev",
-    "build": "bun --cwd packages/md-editor run build",
-    "typecheck": "bun --cwd packages/md-editor run typecheck"
+    "dev": "cd packages/md-editor && bun run scripts/dev.ts",
+    "dev:editor": "cd packages/md-editor && bun run scripts/dev.ts",
+    "dev:astro": "cd apps/astro-test && bun run dev",
+    "build": "cd packages/md-editor && bun run build",
+    "typecheck": "cd packages/md-editor && bun run typecheck"
   },
   "devDependencies": {
     "typescript": "^5.6.3"
