@@ -1,33 +1,54 @@
 {
   "name": "@md-editor/cli",
-  "version": "0.0.0",
-  "description": "A local, framework-agnostic markdown editor for static site generator blogs.",
+  "version": "0.1.0",
+  "description": "A local, framework-agnostic markdown editor for static site generator blogs. Run a UI locally to create or edit .md posts in your Astro/Hugo/11ty/Next project.",
+  "keywords": [
+    "markdown",
+    "editor",
+    "blog",
+    "ssg",
+    "astro",
+    "hugo",
+    "eleventy",
+    "next",
+    "cli",
+    "writing",
+    "frontmatter",
+    "seo"
+  ],
+  "license": "MIT",
+  "author": "",
+  "homepage": "",
+  "repository": {},
   "type": "module",
   "bin": {
-    "md-editor": "dist/cli.js"
+    "md-editor": "dist/cli/index.js"
   },
-  "main": "dist/index.js",
-  "types": "dist/index.d.ts",
+  "main": "dist/cli/index.js",
+  "types": "src/index.ts",
   "files": [
     "dist"
   ],
+  "engines": {
+    "bun": ">=1.1.0"
+  },
   "exports": {
     ".": {
       "types": "./src/index.ts",
       "bun": "./src/index.ts",
-      "import": "./dist/index.js"
+      "import": "./dist/cli/index.js"
     },
     "./config": {
       "types": "./src/config/types.ts",
       "bun": "./src/config/types.ts",
-      "import": "./dist/config/types.js"
+      "import": "./dist/cli/index.js"
     }
   },
   "scripts": {
     "dev": "bun run scripts/dev.ts",
     "dev:server": "bun run src/server/dev-serve.ts",
     "dev:client": "bunx vite",
-    "build": "echo \"TODO: build (vite client + bun build server)\" && exit 0",
+    "build": "bun run scripts/build.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.client.json"
   },
   "dependencies": {

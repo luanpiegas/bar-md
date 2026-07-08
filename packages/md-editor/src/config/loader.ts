@@ -19,6 +19,8 @@ export async function loadConfig(projectRoot: string): Promise<ResolvedConfig> {
     frontmatter: userConfig?.frontmatter ?? defaults.frontmatter,
   };
 
+  validateConfig(merged);
+
   return {
     ...merged,
     ssg,
@@ -175,4 +177,56 @@ function defaultFrontmatter(): FrontmatterField[] {
     { name: "tags", type: "tags", default: [] },
     { name: "draft", type: "boolean", default: false },
   ];
+}
+
+const VALID_SSGS: SSG[] = ["astro", "hugo", "eleventy", "next", "none"];
+const VALID_FIELD_TYPES = ["string", "text", "date", "datetime", "boolean", "tags", "select", "image"];
+const VALID_ROLES = ["title", "description", "slug", "cover"];
+
+function validateConfig(cfg: MdEditorConfig): void {
+  const warnings: string[] = [];
+
+  if (cfg.ssg && !VALID_SSGS.includes(cfg.ssg)) {
+    warnings.push(`Unknown SSG "${cfg.ssg}" — expected one of: ${VALID_SSGS.join(", ")}`);
+  }
+
+  if (cfg.images?.storage && cfg.images.storage !== "local") {
+    warnings.push(`Image storage "${cfg.images.storage}" is not built-in — provide a custom storageProvider`);
+  }
+
+  if (cfg.frontmatter) {
+    const seenNames = new Set<string>();
+    let titleCount = 0;
+    let descCount = 0;
+
+    for (const field of cfg.frontmatter) {
+      if (!field.name) {
+        warnings.push("Frontmatter field missing name");
+        continue;
+      }
+      if (seenNames.has(field.name)) {
+        warnings.push(`Duplicate frontmatter field: "${field.name}"`);
+      }
+      seenNames.add(field.name);
+
+      if (field.type && !VALID_FIELD_TYPES.includes(field.type)) {
+        warnings.push(`Field "${field.name}" has unknown type "${field.type}"`);
+      }
+      if (field.role === "title") titleCount++;
+      if (field.role === "description") descCount++;
+      if (field.role && !VALID_ROLES.includes(field.role)) {
+        warnings.push(`Field "${field.name}" has unknown role "${field.role}"`);
+      }
+    }
+
+    if (titleCount > 1) warnings.push(`${titleCount} fields have role "title" — only one should`);
+    if (descCount > 1) warnings.push(`${descCount} fields have role "description" — only one should`);
+  }
+
+  if (warnings.length > 0) {
+    console.log("  ⚠ Config warnings:");
+    for (const w of warnings) {
+      console.log(`    • ${w}`);
+    }
+  }
 }

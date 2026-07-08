@@ -8,6 +8,7 @@ import { parseFrontmatter, serializeFrontmatter, type FrontmatterData } from "./
 import { FrontmatterForm } from "./frontmatter-form.js";
 import { insertImage, insertCodeBlock, insertEmbed, setupImageHandlers } from "./insert.js";
 import { SeoPanel } from "./seo-panel.js";
+import { CommandPalette, type Command } from "./command-palette.js";
 import type { ServerConfig, FileContent } from "../src/server/types.js";
 
 // === State ===
@@ -519,6 +520,51 @@ async function main(): Promise<void> {
       if (!msg) setTimeout(() => { shell.uploadProgressEl.textContent = ""; }, 2000);
     });
   }
+
+  // Command palette (Cmd+K / Ctrl+K)
+  const commands: Command[] = [
+    { id: "insert-image", label: "Insert image", action: () => btnImage?.click() },
+    { id: "insert-code", label: "Insert code block", action: () => { if (view) insertCodeBlock(view); } },
+    { id: "insert-embed", label: "Insert embed (YouTube/Spotify/Twitter)", action: () => { if (view && config) insertEmbed(view, config.ssg); } },
+    { id: "view-editor", label: "View: editor only", action: () => setViewMode("editor", shell) },
+    { id: "view-split", label: "View: split", action: () => setViewMode("split", shell) },
+    { id: "view-preview", label: "View: preview only", action: () => setViewMode("preview", shell) },
+    { id: "toggle-theme", label: "Toggle dark/light theme", shortcut: "⌘ ⇧ L", action: () => toggleTheme() },
+    { id: "refresh-preview", label: "Refresh preview", action: () => refreshPreview(shell) },
+    { id: "open-preview", label: "Open preview in browser", action: () => { if (previewUrl) window.open(previewUrl, "_blank"); } },
+    { id: "toggle-frontmatter", label: "Toggle frontmatter panel", action: () => {
+      const btn = shell.editorScroll.querySelector(".frontmatter-toggle") as HTMLButtonElement | null;
+      btn?.click();
+    }},
+    { id: "toggle-seo", label: "Toggle SEO panel", action: () => {
+      const btn = shell.editorScroll.querySelector(".seo-toggle") as HTMLButtonElement | null;
+      btn?.click();
+    }},
+    { id: "toggle-raw-yaml", label: "Toggle raw YAML editor", action: () => {
+      (shell.editorScroll.querySelector(".frontmatter-mode-btn") as HTMLButtonElement)?.click();
+    }},
+  ];
+  new CommandPalette(commands);
+
+  // Keyboard shortcuts
+  document.addEventListener("keydown", (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key === "l") {
+      e.preventDefault();
+      toggleTheme();
+    }
+    if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key === "s") {
+      e.preventDefault();
+      setViewMode("split", shell);
+    }
+    if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key === "e") {
+      e.preventDefault();
+      setViewMode("editor", shell);
+    }
+    if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key === "p") {
+      e.preventDefault();
+      setViewMode("preview", shell);
+    }
+  });
 
   // WebSocket
   ws = new WSClient();
