@@ -51,4 +51,10 @@ export const api = {
 
   createFile: (path: string, content: string) =>
     postJson<FileContent>("/api/files/create", { path, content }),
+
+  getPreviewUrl: (path: string) =>
+    postJson<{ url: string | null; provider: string; available: boolean }>("/api/preview/url", { path }),
+
+  renderPreview: (path: string) =>
+    postJson<{ html: string }>("/api/preview/render", { path }),
 };

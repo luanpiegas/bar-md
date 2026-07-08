@@ -10,6 +10,15 @@ const token = process.env.MD_EDITOR_TOKEN ?? "dev-token";
 const port = 3000;
 
 const cfg = await loadConfig(projectRoot);
+
+// In dev mode, attach to the astro dev server that's already running on 4321
+// (spawned by scripts/dev.ts). Override the config's attachUrl.
+if (cfg.preview) {
+  cfg.preview.attachUrl = "http://localhost:4321";
+} else {
+  cfg.preview = { provider: "astro", attachUrl: "http://127.0.0.1:4321" };
+}
+
 const openFile = "src/content/blog/hello-md-editor.md";
 
 const { url, stop } = await serveEditor({

@@ -5,7 +5,7 @@ import { join, relative, resolve, dirname, extname } from "node:path";
 import type { ResolvedConfig } from "../../config/loader.js";
 import type { FileEntry, FileContent, SaveRequest, SaveResponse } from "../types.js";
 
-export function fileRoutes(cfg: ResolvedConfig): Hono {
+export function fileRoutes(cfg: ResolvedConfig, onSave?: (path: string) => void): Hono {
   const api = new Hono();
 
   api.get("/list", async (c) => {
@@ -43,8 +43,10 @@ export function fileRoutes(cfg: ResolvedConfig): Hono {
       await mkdir(dirname(abs), { recursive: true });
       await writeFile(abs, body.content, "utf-8");
       const st = await stat(abs);
+      const relPath = relative(cfg.projectRoot, abs);
+      if (onSave) onSave(relPath);
       const result: SaveResponse = {
-        path: relative(cfg.projectRoot, abs),
+        path: relPath,
         mtime: st.mtimeMs,
         saved: true,
       };

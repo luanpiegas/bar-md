@@ -42,4 +42,5 @@ export type WSMessage =
   | { type: "file-changed"; path: string; content: string; mtime: number }
   | { type: "file-saved"; path: string; mtime: number }
   | { type: "watching"; path: string }
+  | { type: "preview-refresh"; path: string; url: string | null }
   | { type: "error"; message: string };

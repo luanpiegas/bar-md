@@ -2,7 +2,7 @@ import { EditorView } from "@codemirror/view";
 import { createEditorState, createEditorView } from "./editor.js";
 import { api } from "./api.js";
 import { WSClient } from "./ws.js";
-import { splitFrontmatter, countWords, readingTime } from "./utils.js";
+import { countWords, readingTime } from "./utils.js";
 import type { ServerConfig, FileContent } from "../src/server/types.js";
 
 // === State ===
@@ -13,6 +13,27 @@ let ws: WSClient | null = null;
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 let isDirty = false;
 let lastSavedContent = "";
+let viewMode: "editor" | "split" | "preview" = "editor";
+let previewUrl: string | null = null;
+let previewProvider: string | null = null;
+
+interface Shell {
+  toolbar: HTMLElement;
+  editorPane: HTMLElement;
+  editorInner: HTMLElement;
+  previewPane: HTMLElement;
+  previewFrame: HTMLIFrameElement;
+  previewToolbar: HTMLElement;
+  statusbar: HTMLElement;
+  filenameEl: HTMLElement;
+  saveStatusEl: HTMLElement;
+  saveTextEl: HTMLElement;
+  wordCountEl: HTMLElement;
+  readingTimeEl: HTMLElement;
+  viewModeBtns: Record<ViewMode, HTMLButtonElement>;
+}
+
+type ViewMode = "editor" | "split" | "preview";
 
 // === DOM helpers ===
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -47,34 +68,52 @@ function toggleTheme(): void {
   localStorage.setItem("md-editor-theme", next);
 }
 
-// === Icons (minimal SVG) ===
-function iconSun(): string {
-  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>`;
-}
-
-function iconMoon(): string {
-  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`;
-}
-
-function iconSave(): string {
-  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>`;
-}
+// === Icons ===
+const ICONS = {
+  editor: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 20h9M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>`,
+  split: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="12" y1="3" x2="12" y2="21"/></svg>`,
+  preview: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`,
+  external: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>`,
+  refresh: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>`,
+};
 
 // === UI ===
-function buildShell(): {
-  toolbar: HTMLElement;
-  editorPane: HTMLElement;
-  statusbar: HTMLElement;
-  filenameEl: HTMLElement;
-  saveStatusEl: HTMLElement;
-  saveTextEl: HTMLElement;
-  wordCountEl: HTMLElement;
-  readingTimeEl: HTMLElement;
-} {
+function buildShell(): Shell {
   const app = document.getElementById("app")!;
 
-  // Toolbar
+  // === Toolbar ===
   const filenameEl = el("div", { class: "toolbar-file" });
+
+  // View mode toggle group
+  const btnEditor = el("button", {
+    class: "toolbar-btn view-mode-btn active",
+    "data-mode": "editor",
+    title: "Editor only",
+    type: "button",
+    html: ICONS.editor,
+  });
+  const btnSplit = el("button", {
+    class: "toolbar-btn view-mode-btn",
+    "data-mode": "split",
+    title: "Split view",
+    type: "button",
+    html: ICONS.split,
+  });
+  const btnPreview = el("button", {
+    class: "toolbar-btn view-mode-btn",
+    "data-mode": "preview",
+    title: "Preview only",
+    type: "button",
+    html: ICONS.preview,
+  });
+
+  const viewModeBtns: Record<ViewMode, HTMLButtonElement> = {
+    editor: btnEditor,
+    split: btnSplit,
+    preview: btnPreview,
+  };
+
+  // Theme toggle
   const themeBtn = el("button", {
     class: "theme-toggle",
     "aria-label": "Toggle theme",
@@ -84,14 +123,55 @@ function buildShell(): {
 
   const toolbar = el("div", { class: "toolbar" }, [
     filenameEl,
-    el("div", { class: "toolbar-actions" }, [themeBtn]),
+    el("div", { class: "toolbar-actions" }, [
+      el("div", { class: "view-mode-group" }, [btnEditor, btnSplit, btnPreview]),
+      themeBtn,
+    ]),
   ]);
 
-  // Editor pane
+  // === Editor pane ===
   const editorInner = el("div", { class: "editor-pane-inner" });
   const editorPane = el("div", { class: "editor-pane" }, [editorInner]);
 
-  // Status bar
+  // === Preview pane ===
+  const previewFrame = el("iframe", {
+    class: "preview-frame",
+    title: "Live preview",
+    sandbox: "allow-same-origin allow-scripts allow-forms allow-popups",
+  }) as HTMLIFrameElement;
+
+  const refreshBtn = el("button", {
+    class: "toolbar-btn",
+    title: "Refresh preview",
+    type: "button",
+    html: ICONS.refresh,
+  });
+  const openBtn = el("button", {
+    class: "toolbar-btn",
+    title: "Open in browser",
+    type: "button",
+    html: ICONS.external,
+  });
+  openBtn.addEventListener("click", () => {
+    if (previewUrl) window.open(previewUrl, "_blank");
+  });
+
+  const previewStatusEl = el("span", { class: "preview-status" }, ["No preview"]);
+
+  const previewToolbar = el("div", { class: "preview-toolbar" }, [
+    previewStatusEl,
+    el("div", { class: "preview-toolbar-actions" }, [refreshBtn, openBtn]),
+  ]);
+
+  const previewPane = el("div", { class: "preview-pane" }, [
+    previewToolbar,
+    el("div", { class: "preview-frame-wrap" }, [previewFrame]),
+  ]);
+
+  // === Content area (editor + preview side by side) ===
+  const contentArea = el("div", { class: "content-area" }, [editorPane, previewPane]);
+
+  // === Status bar ===
   const saveDot = el("span", { class: "save-dot" });
   const saveTextEl = el("span", {});
   const saveStatusEl = el("div", { class: "statusbar-save saved" }, [saveDot, saveTextEl]);
@@ -107,20 +187,143 @@ function buildShell(): {
     readingTimeEl,
   ]);
 
-  app.replaceChildren(toolbar, editorPane, statusbar);
+  app.replaceChildren(toolbar, contentArea, statusbar);
 
-  return {
+  const shell: Shell = {
     toolbar,
     editorPane,
+    editorInner,
+    previewPane,
+    previewFrame,
+    previewToolbar,
     statusbar,
     filenameEl,
     saveStatusEl,
     saveTextEl,
     wordCountEl,
     readingTimeEl,
+    viewModeBtns,
   };
+
+  // Wire view mode buttons
+  for (const [mode, btn] of Object.entries(viewModeBtns)) {
+    btn.addEventListener("click", () => setViewMode(mode as ViewMode, shell));
+  }
+  refreshBtn.addEventListener("click", () => refreshPreview(shell));
+
+  // Restore last view mode
+  const savedMode = localStorage.getItem("md-editor-view-mode") as ViewMode | null;
+  if (savedMode && savedMode !== "editor") {
+    setViewMode(savedMode, shell);
+  }
+
+  return shell;
 }
 
+function setViewMode(mode: ViewMode, shell: Shell): void {
+  viewMode = mode;
+  localStorage.setItem("md-editor-view-mode", mode);
+
+  for (const [m, btn] of Object.entries(shell.viewModeBtns)) {
+    btn.classList.toggle("active", m === mode);
+  }
+
+  const app = document.getElementById("app")!;
+  app.dataset.viewMode = mode;
+
+  if (mode === "editor") {
+    shell.editorPane.style.display = "";
+    shell.previewPane.style.display = "none";
+  } else if (mode === "preview") {
+    shell.editorPane.style.display = "none";
+    shell.previewPane.style.display = "";
+  } else {
+    shell.editorPane.style.display = "";
+    shell.previewPane.style.display = "";
+  }
+
+  if (mode === "split" || mode === "preview") {
+    refreshPreview(shell);
+  }
+
+  // Focus editor when switching to editor or split
+  if (mode === "editor" || mode === "split") {
+    setTimeout(() => view?.focus(), 50);
+  }
+}
+
+// === Preview ===
+async function loadPreviewUrl(shell: Shell, filePath: string): Promise<void> {
+  try {
+    const result = await api.getPreviewUrl(filePath);
+    previewUrl = result.url;
+    previewProvider = result.provider;
+    const statusEl = shell.previewToolbar.querySelector(".preview-status")!;
+    if (result.available && result.url) {
+      statusEl.textContent = `${result.provider}: ${shortUrl(result.url)}`;
+      if (viewMode === "split" || viewMode === "preview") {
+        refreshPreview(shell);
+      }
+    } else {
+      // Try static render
+      statusEl.textContent = result.provider === "static" ? "static preview" : "no preview available";
+      if (result.provider === "static") {
+        previewUrl = "__STATIC__" + filePath;
+        if (viewMode === "split" || viewMode === "preview") {
+          refreshPreview(shell);
+        }
+      }
+    }
+  } catch {
+    const statusEl = shell.previewToolbar.querySelector(".preview-status")!;
+    statusEl.textContent = "preview unavailable";
+  }
+}
+
+function shortUrl(url: string): string {
+  try {
+    const u = new URL(url);
+    return u.pathname + u.search;
+  } catch {
+    return url;
+  }
+}
+
+async function refreshPreview(shell: Shell): Promise<void> {
+  if (!previewUrl || !currentFile) return;
+
+  if (previewUrl.startsWith("__STATIC__")) {
+    // Static render via API
+    try {
+      const res = await fetch("/api/preview/render?token=" + getToken(), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ path: currentFile.path }),
+      });
+      const html = await res.text();
+      shell.previewFrame.srcdoc = html;
+    } catch {}
+  } else {
+    // Iframe the dev server — reload by reassigning src
+    const current = shell.previewFrame.src;
+    // Use a cache-busting param to force reload (HMR may already handle this,
+    // but this ensures a refresh on manual button click)
+    if (current && current !== "about:blank") {
+      shell.previewFrame.src = previewUrl;
+    } else {
+      shell.previewFrame.src = previewUrl;
+    }
+  }
+}
+
+function getToken(): string {
+  const fromWindow = (window as any).__MD_EDITOR_TOKEN__ as string | undefined;
+  if (fromWindow) return fromWindow;
+  const params = new URLSearchParams(location.search);
+  return params.get("token") ?? "";
+}
+
+// === Save status / stats ===
 function setSaveStatus(
   statusEl: HTMLElement,
   status: "saved" | "saving" | "error",
@@ -146,23 +349,21 @@ function updateFilename(filenameEl: HTMLElement, path: string): void {
 }
 
 // === Autosave ===
-function scheduleSave(path: string, content: string, saveStatusEl: HTMLElement): void {
+function scheduleSave(path: string, content: string, shell: Shell): void {
   if (content === lastSavedContent) return;
   isDirty = true;
-  setSaveStatus(saveStatusEl, "saving", "Saving…");
+  setSaveStatus(shell.saveStatusEl, "saving", "Saving…");
 
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = setTimeout(async () => {
     try {
-      const result = await api.saveFile(path, content);
+      await api.saveFile(path, content);
       lastSavedContent = content;
       isDirty = false;
-      setSaveStatus(saveStatusEl, "saved", "Saved");
-      if (currentFile) {
-        currentFile.mtime = result.mtime;
-      }
+      setSaveStatus(shell.saveStatusEl, "saved", "Saved");
+      // Preview refresh is handled by WS "preview-refresh" message
     } catch (err) {
-      setSaveStatus(saveStatusEl, "error", `Error: ${(err as Error).message}`);
+      setSaveStatus(shell.saveStatusEl, "error", `Error: ${(err as Error).message}`);
     }
   }, 600);
 }
@@ -177,9 +378,7 @@ async function main(): Promise<void> {
   const shell = buildShell();
 
   // Show loading state
-  shell.editorPane.querySelector(".editor-pane-inner")!.append(
-    el("div", { class: "loading" }, ["Loading…"]),
-  );
+  shell.editorInner.append(el("div", { class: "loading" }, ["Loading…"]));
 
   // Fetch config
   try {
@@ -192,7 +391,6 @@ async function main(): Promise<void> {
   // Determine file to open
   let fileToOpen: string | null = filePath;
   if (!fileToOpen) {
-    // List files and pick the most recent
     try {
       const { files } = await api.listFiles();
       if (files.length > 0) {
@@ -220,17 +418,18 @@ async function main(): Promise<void> {
   updateFilename(shell.filenameEl, file.path);
   updateStats(shell.wordCountEl, shell.readingTimeEl, file.content);
 
+  // Load preview URL
+  loadPreviewUrl(shell, file.path);
+
   // Remove loading indicator
-  const loadingEl = shell.editorPane.querySelector(".loading");
-  loadingEl?.remove();
+  shell.editorInner.querySelector(".loading")?.remove();
 
   // Create editor
-  const editorParent = shell.editorPane.querySelector(".editor-pane-inner")!;
   const state = createEditorState(file.content, (doc) => {
     updateStats(shell.wordCountEl, shell.readingTimeEl, doc);
-    scheduleSave(file.path, doc, shell.saveStatusEl);
+    scheduleSave(file.path, doc, shell);
   });
-  view = createEditorView(editorParent as HTMLElement, state);
+  view = createEditorView(shell.editorInner, state);
   view.focus();
 
   // WebSocket
@@ -240,21 +439,25 @@ async function main(): Promise<void> {
 
   ws.on((msg) => {
     if (msg.type === "file-changed" && msg.path === file.path) {
-      // External change — reload if no unsaved edits
       if (!isDirty && view) {
         const selection = view.state.selection;
         const newState = createEditorState(msg.content, (doc) => {
           updateStats(shell.wordCountEl, shell.readingTimeEl, doc);
-          scheduleSave(file.path, doc, shell.saveStatusEl);
+          scheduleSave(file.path, doc, shell);
         });
         view.setState(newState);
-        try {
-          view.dispatch({ selection });
-        } catch {}
+        try { view.dispatch({ selection }); } catch {}
         lastSavedContent = msg.content;
         updateStats(shell.wordCountEl, shell.readingTimeEl, msg.content);
       } else if (isDirty) {
         setSaveStatus(shell.saveStatusEl, "error", "File changed on disk — save to overwrite or reload");
+      }
+    } else if (msg.type === "preview-refresh" && msg.path === file.path) {
+      // After a save, the dev server HMR should update. For manual refresh,
+      // we reload the iframe. The HMR from astro dev typically handles this
+      // automatically, so we only force-reload for the static provider.
+      if (previewUrl?.startsWith("__STATIC__") && (viewMode === "split" || viewMode === "preview")) {
+        refreshPreview(shell);
       }
     }
   });

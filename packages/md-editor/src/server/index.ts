@@ -6,7 +6,9 @@ import type { ResolvedConfig } from "../config/loader.js";
 import { tokenAuth } from "./auth.js";
 import { fileRoutes } from "./routes/files.js";
 import { configRoutes } from "./routes/config.js";
+import { previewRoutes, createPreviewProvider } from "./routes/preview.js";
 import { FileWatcher } from "./watcher.js";
+import type { PreviewProvider } from "../providers/preview/types.js";
 import type { WSMessage } from "./types.js";
 
 export interface ServeOptions {
@@ -17,6 +19,8 @@ export interface ServeOptions {
   dev?: boolean;
   /** Path to open initially (relative to project root). */
   openFile?: string;
+  /** If false, skip starting the preview provider. */
+  startPreview?: boolean;
 }
 
 interface WSClient {
@@ -25,14 +29,35 @@ interface WSClient {
 }
 
 export async function serveEditor(opts: ServeOptions): Promise<{ url: string; stop: () => void }> {
-  const { config: cfg, token, port = 3000, dev = false, openFile } = opts;
+  const { config: cfg, token, port = 3000, dev = false, openFile, startPreview = true } = opts;
+
+  // Start preview provider
+  let previewProvider: PreviewProvider | null = null;
+  let previewBaseUrl: string | null = null;
+  if (startPreview) {
+    try {
+      previewProvider = await createPreviewProvider(cfg);
+      const result = await previewProvider.start();
+      previewBaseUrl = result.baseUrl;
+      console.log(`  preview: ${previewProvider.name} → ${previewBaseUrl || "(same origin)"}`);
+    } catch (err) {
+      console.log(`  preview: unavailable (${(err as Error).message})`);
+    }
+  }
 
   const app = new Hono();
   app.use("*", tokenAuth(token));
 
   // API routes
   app.route("/api/config", configRoutes(cfg));
-  app.route("/api/files", fileRoutes(cfg));
+  app.route("/api/files", fileRoutes(cfg, (path) => {
+    // Broadcast file-saved + preview-refresh to WS clients
+    const previewUrl = previewProvider?.urlFor(path) ?? null;
+    broadcast({ type: "preview-refresh", path, url: previewUrl });
+  }));
+  if (previewProvider) {
+    app.route("/api/preview", previewRoutes(cfg, previewProvider));
+  }
 
   // WebSocket clients
   const wsClients = new Set<WSClient>();
@@ -125,6 +150,7 @@ export async function serveEditor(opts: ServeOptions): Promise<{ url: string; st
     url,
     stop: () => {
       watcher.stop();
+      previewProvider?.stop();
       server.stop();
     },
   };
