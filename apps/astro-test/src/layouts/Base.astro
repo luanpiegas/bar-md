@@ -1,0 +1,48 @@
+---
+import "../styles/global.css";
+
+export interface Props {
+  title: string;
+  description?: string;
+}
+const { title, description } = Astro.props;
+---
+
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{title}</title>
+    {description && <meta name="description" content={description} />}
+    <script is:inline>
+      const stored = localStorage.getItem("theme");
+      const pref = window.matchMedia("(prefers-color-scheme: dark)").matches;
+      document.documentElement.dataset.theme = stored ?? (pref ? "dark" : "light");
+    </script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a href="/" class="site-title">md-editor test blog</a>
+      <button id="theme-toggle" class="theme-toggle" aria-label="Toggle theme" type="button">
+        <span class="theme-icon-light">●</span>
+        <span class="theme-icon-dark">○</span>
+      </button>
+    </header>
+    <main class="site-main">
+      <slot />
+    </main>
+    <footer class="site-footer">
+      <p>Built with Astro. Edited locally with md-editor.</p>
+    </footer>
+    <script>
+      const btn = document.getElementById("theme-toggle");
+      btn?.addEventListener("click", () => {
+        const root = document.documentElement;
+        const next = root.dataset.theme === "dark" ? "light" : "dark";
+        root.dataset.theme = next;
+        localStorage.setItem("theme", next);
+      });
+    </script>
+  </body>
+</html>

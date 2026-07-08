@@ -1,0 +1,23 @@
+---
+title: "Embeds and MDX"
+description: "Testing YouTube embeds and other rich components via MDX."
+pubDate: 2026-07-08
+tags: ["mdx", "embeds"]
+author: "Luan"
+---
+
+import YouTube from "../../components/YouTube.astro";
+
+MDX lets us drop components straight into a post. This one tests the embed
+insert feature of md-editor — pasting a YouTube URL should emit a clean
+`<YouTube id="..." />` component rather than a chunk of iframe HTML.
+
+<YouTube id="dQw4w9WgXcQ" title="A classic" />
+
+## Why components over raw iframes
+
+- Cleaner source — the markdown stays readable.
+- Centralized styling and lazy-loading.
+- The editor's "insert embed" UI knows the project's preferred syntax.
+
+Below, a Spotify track could go here as another component in the future.

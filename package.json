@@ -1,0 +1,19 @@
+{
+  "name": "md-editor-monorepo",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "bun --cwd packages/md-editor run dev",
+    "dev:editor": "bun --cwd packages/md-editor run dev",
+    "dev:astro": "bun --cwd apps/astro-test run dev",
+    "build": "bun --cwd packages/md-editor run build",
+    "typecheck": "tsc -b"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.3"
+  }
+}

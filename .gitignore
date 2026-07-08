@@ -1,0 +1,27 @@
+# deps
+node_modules/
+.bun/
+
+# builds
+dist/
+.astro/
+.output/
+*.tsbuildinfo
+
+# editor / os
+.DS_Store
+.vscode/
+.idea/
+
+# logs
+*.log
+npm-debug.log*
+
+# env
+.env
+.env.local
+.env.*.local
+
+# caches
+.cache/
+.turbo/

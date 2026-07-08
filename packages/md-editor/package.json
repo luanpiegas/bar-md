@@ -1,0 +1,38 @@
+{
+  "name": "@md-editor/cli",
+  "version": "0.0.0",
+  "description": "A local, framework-agnostic markdown editor for static site generator blogs.",
+  "type": "module",
+  "bin": {
+    "md-editor": "dist/cli.js"
+  },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "bun": "./src/index.ts",
+      "import": "./dist/index.js"
+    },
+    "./config": {
+      "types": "./src/config/types.ts",
+      "bun": "./src/config/types.ts",
+      "import": "./dist/config/types.js"
+    }
+  },
+  "scripts": {
+    "dev": "bun run src/cli/index.ts",
+    "build": "echo \"TODO: build (vite client + bun build server)\" && exit 0",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "hono": "^4.6.10"
+  },
+  "devDependencies": {
+    "bun-types": "^1.2.0",
+    "typescript": "^5.6.3"
+  }
+}
