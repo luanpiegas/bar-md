@@ -7,6 +7,8 @@ import type { PreviewProviderFactory } from "../providers/preview/types.js";
  * Loaded from `md-editor.config.ts` (or `.js`) at the project root. When
  * absent, the editor auto-detects the SSG and uses sensible defaults.
  */
+export type SSG = "astro" | "hugo" | "eleventy" | "next" | "none";
+
 export interface MdEditorConfig {
   /** Directory (relative to project root) containing posts. Default: auto-detect. */
   contentDir?: string;
@@ -19,7 +21,7 @@ export interface MdEditorConfig {
   /** Editor UI font for the writing body. Default: "serif". */
   bodyFont?: "serif" | "sans" | "mono";
   /** Override the auto-detected SSG. */
-  ssg?: "astro" | "hugo" | "eleventy" | "next" | "none";
+  ssg?: SSG;
   /** Image upload settings. */
   images?: ImagesConfig;
   /** Live preview settings. */

@@ -1,0 +1,332 @@
+/* md-editor — app layout */
+
+/* === Toolbar === */
+.toolbar {
+  height: var(--toolbar-h);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 1rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  transition: border-color var(--t-theme), background var(--t-theme);
+}
+
+.toolbar-file {
+  font-family: var(--font-ui);
+  font-size: 0.85rem;
+  color: var(--fg-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1;
+}
+
+.toolbar-file .filename {
+  color: var(--fg);
+  font-weight: 500;
+}
+
+.toolbar-file .filepath {
+  color: var(--fg-muted);
+  font-size: 0.8rem;
+  margin-left: 0.5rem;
+}
+
+.toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.toolbar-btn {
+  height: 32px;
+  min-width: 32px;
+  padding: 0 0.5rem;
+  border-radius: 4px;
+  display: grid;
+  place-items: center;
+  color: var(--fg-secondary);
+  transition: background var(--t-fast), color var(--t-fast);
+}
+
+.toolbar-btn:hover {
+  background: var(--bg-elevated);
+  color: var(--fg);
+}
+
+.toolbar-btn:active {
+  background: var(--border);
+}
+
+.toolbar-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* theme toggle */
+.theme-toggle {
+  position: relative;
+  width: 36px;
+  height: 20px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  padding: 0;
+  background: var(--bg-elevated);
+  transition: border-color var(--t-fast), background var(--t-theme);
+}
+
+.theme-toggle::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 2px;
+  transform: translateY(-50%);
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--fg);
+  transition: transform var(--t-fast), background var(--t-theme);
+}
+
+:root[data-theme="dark"] .theme-toggle::after {
+  transform: translateY(-50%) translateX(16px);
+  background: var(--fg);
+}
+
+/* === Editor area === */
+.editor-area {
+  flex: 1;
+  display: flex;
+  overflow: hidden;
+  position: relative;
+}
+
+.editor-pane {
+  flex: 1;
+  overflow: auto;
+  display: flex;
+  justify-content: center;
+}
+
+.editor-pane-inner {
+  width: 100%;
+  max-width: var(--editor-maxw);
+  padding: 2rem 2.5rem 4rem;
+  height: 100%;
+}
+
+/* === CodeMirror === */
+.cm-editor {
+  height: 100%;
+}
+
+.cm-editor .cm-scroller {
+  font-family: var(--font-body) !important;
+  font-size: 17px;
+  line-height: 1.75;
+}
+
+.cm-editor .cm-content {
+  caret-color: var(--cursor);
+  padding: 0;
+}
+
+.cm-editor .cm-line {
+  padding: 0;
+}
+
+.cm-editor .cm-lineNumbers .cm-gutterElement {
+  color: var(--fg-muted);
+  font-family: var(--font-ui);
+  font-size: 0.8rem;
+}
+
+.cm-editor.cm-focused {
+  outline: none;
+}
+
+.cm-editor .cm-selectionBackground {
+  background: var(--selection) !important;
+}
+
+.cm-editor .cm-selectionLayer .cm-selectionBackground {
+  background: color-mix(in srgb, var(--selection) 20%, transparent) !important;
+}
+
+.cm-editor .cm-cursor {
+  border-left-color: var(--cursor);
+  border-left-width: 2px;
+}
+
+.cm-editor .cm-panels {
+  background: var(--bg-elevated);
+  color: var(--fg);
+  border-color: var(--border);
+}
+
+.cm-editor .cm-panels.cm-panels-top {
+  border-bottom: 1px solid var(--border);
+}
+
+/* markdown syntax styling */
+.cm-formatting {
+  color: var(--fg-muted);
+}
+.cm-formatting-header {
+  font-weight: 600;
+  color: var(--fg);
+}
+.cm-header {
+  font-family: var(--font-ui);
+  font-weight: 600;
+  color: var(--fg);
+}
+.cm-header-1 {
+  font-size: 1.6em;
+}
+.cm-header-2 {
+  font-size: 1.35em;
+}
+.cm-header-3 {
+  font-size: 1.15em;
+}
+.cm-header-4,
+.cm-header-5,
+.cm-header-6 {
+  font-size: 1em;
+}
+.cm-emphasis {
+  font-style: italic;
+}
+.cm-strong {
+  font-weight: 700;
+}
+.cm-link {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.cm-url {
+  color: var(--fg-muted);
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+.cm-quote {
+  color: var(--fg-muted);
+  font-style: italic;
+}
+.cm-list-bullet {
+  color: var(--fg-muted);
+}
+.cm-monospace {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  background: var(--code-bg);
+  padding: 0.05em 0.25em;
+  border-radius: 3px;
+}
+.cm-fenced-code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  background: var(--code-bg);
+}
+
+/* frontmatter */
+.cm-frontmatter {
+  color: var(--fg-muted);
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  background: var(--code-bg);
+  border-radius: 4px;
+}
+
+/* === Status bar === */
+.statusbar {
+  height: var(--statusbar-h);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0 1rem;
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+  font-family: var(--font-ui);
+  font-size: 0.78rem;
+  color: var(--fg-muted);
+  transition: border-color var(--t-theme), background var(--t-theme);
+}
+
+.statusbar-item {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  white-space: nowrap;
+}
+
+.statusbar-spacer {
+  flex: 1;
+}
+
+.statusbar-save {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--save-pending);
+  transition: color var(--t-fast);
+}
+
+.statusbar-save.saved {
+  color: var(--save-ok);
+}
+
+.statusbar-save.saving {
+  color: var(--save-pending);
+}
+
+.statusbar-save.error {
+  color: var(--save-error);
+  font-weight: 500;
+}
+
+.save-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+/* === Loading / error states === */
+.loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  color: var(--fg-muted);
+  font-family: var(--font-ui);
+  font-size: 0.9rem;
+}
+
+.error-screen {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.5rem;
+  color: var(--fg);
+  font-family: var(--font-ui);
+  text-align: center;
+  padding: 2rem;
+}
+
+.error-screen .error-title {
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.error-screen .error-detail {
+  font-size: 0.85rem;
+  color: var(--fg-muted);
+}

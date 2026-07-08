@@ -1,0 +1,97 @@
+/* md-editor — black & white minimalist theme */
+
+:root {
+  /* light mode (default) */
+  --bg: #ffffff;
+  --bg-elevated: #fafafa;
+  --fg: #000000;
+  --fg-secondary: #4a4a4a;
+  --fg-muted: #8a8a8a;
+  --border: #e0e0e0;
+  --border-strong: #c0c0c0;
+  --selection: #000000;
+  --selection-fg: #ffffff;
+  --cursor: #000000;
+  --code-bg: #f5f5f5;
+  --save-ok: #000000;
+  --save-pending: #8a8a8a;
+  --save-error: #000000;
+
+  /* fonts */
+  --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-body: Charter, "Iowan Old Style", "Apple Garamond", Georgia, serif;
+  --font-mono: ui-monospace, "SF Mono", "Menlo", "Cascadia Code", monospace;
+
+  /* sizing */
+  --toolbar-h: 48px;
+  --statusbar-h: 32px;
+  --editor-maxw: 720px;
+  --chrome-h: calc(var(--toolbar-h) + var(--statusbar-h));
+
+  /* transitions */
+  --t-fast: 120ms ease;
+  --t-theme: 180ms ease;
+}
+
+:root[data-theme="dark"] {
+  --bg: #000000;
+  --bg-elevated: #0a0a0a;
+  --fg: #ffffff;
+  --fg-secondary: #b0b0b0;
+  --fg-muted: #6a6a6a;
+  --border: #222222;
+  --border-strong: #3a3a3a;
+  --selection: #ffffff;
+  --selection-fg: #000000;
+  --cursor: #ffffff;
+  --code-bg: #111111;
+  --save-ok: #ffffff;
+  --save-pending: #6a6a6a;
+  --save-error: #ffffff;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-ui);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition: background var(--t-theme), color var(--t-theme);
+}
+
+#app {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+::selection {
+  background: var(--selection);
+  color: var(--selection-fg);
+}
+
+button {
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+a {
+  color: inherit;
+}

@@ -11,7 +11,7 @@
     "dev:editor": "bun --cwd packages/md-editor run dev",
     "dev:astro": "bun --cwd apps/astro-test run dev",
     "build": "bun --cwd packages/md-editor run build",
-    "typecheck": "tsc -b"
+    "typecheck": "bun --cwd packages/md-editor run typecheck"
   },
   "devDependencies": {
     "typescript": "^5.6.3"
