@@ -7,6 +7,7 @@ import { el } from "./dom.js";
 import { parseFrontmatter, serializeFrontmatter, type FrontmatterData } from "./frontmatter.js";
 import { FrontmatterForm } from "./frontmatter-form.js";
 import { insertImage, insertCodeBlock, insertEmbed, setupImageHandlers } from "./insert.js";
+import { SeoPanel } from "./seo-panel.js";
 import type { ServerConfig, FileContent } from "../src/server/types.js";
 
 // === State ===
@@ -21,6 +22,7 @@ let viewMode: "editor" | "split" | "preview" = "editor";
 let previewUrl: string | null = null;
 let previewProvider: string | null = null;
 let fmForm: FrontmatterForm | null = null;
+let seoPanel: SeoPanel | null = null;
 let fmData: FrontmatterData = {};
 let bodyContent = "";
 
@@ -357,6 +359,13 @@ function getFullContent(): string {
   return serializeFrontmatter(fmData, bodyContent);
 }
 
+// === SEO update ===
+function updateSeo(): void {
+  if (seoPanel && config) {
+    seoPanel.update(fmData, bodyContent, config.frontmatter);
+  }
+}
+
 // === Autosave ===
 function scheduleSave(path: string, shell: Shell): void {
   const fullContent = getFullContent();
@@ -449,15 +458,21 @@ async function main(): Promise<void> {
       (data) => {
         fmData = data;
         scheduleSave(file.path, shell);
+        updateSeo();
       },
     );
   }
+
+  // Build SEO panel (below frontmatter, above editor)
+  seoPanel = new SeoPanel(shell.editorScroll);
+  updateSeo();
 
   // Create editor — only the body, not frontmatter
   const state = createEditorState(bodyContent, (doc) => {
     bodyContent = doc;
     updateStats(shell.wordCountEl, shell.readingTimeEl, doc);
     scheduleSave(file.path, shell);
+    updateSeo();
   });
   view = createEditorView(shell.editorInner, state);
   view.focus();
@@ -518,6 +533,7 @@ async function main(): Promise<void> {
         fmData = reparsed.frontmatter;
         bodyContent = reparsed.body;
         fmForm?.updateData(fmData);
+        updateSeo();
 
         const selection = view.state.selection;
         const newState = createEditorState(bodyContent, (doc) => {
