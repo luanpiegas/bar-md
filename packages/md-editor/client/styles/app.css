@@ -696,3 +696,177 @@
 .frontmatter-raw:focus {
   border-color: var(--fg);
 }
+
+/* === Insert toolbar group === */
+.insert-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 2px;
+}
+
+.insert-btn {
+  height: 26px;
+  min-width: 26px;
+  padding: 0 0.35rem;
+  border-radius: 4px;
+  display: grid;
+  place-items: center;
+  color: var(--fg-muted);
+  transition: background var(--t-fast), color var(--t-fast);
+}
+
+.insert-btn:hover {
+  color: var(--fg);
+}
+
+.insert-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* === Upload progress === */
+.upload-progress {
+  color: var(--fg-muted);
+  font-size: 0.75rem;
+  transition: opacity var(--t-fast);
+}
+
+.upload-progress:empty {
+  display: none;
+}
+
+/* === Insert dialog overlay === */
+.insert-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  animation: fade-in 120ms ease;
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.insert-dialog {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 1.25rem;
+  width: 90%;
+  max-width: 440px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
+}
+
+.insert-dialog-title {
+  font-family: var(--font-ui);
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.insert-dialog-hint {
+  font-family: var(--font-ui);
+  font-size: 0.78rem;
+  color: var(--fg-muted);
+}
+
+.insert-dialog-input {
+  font-family: var(--font-ui);
+  font-size: 0.85rem;
+  color: var(--fg);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 0.5rem 0.65rem;
+  outline: none;
+  transition: border-color var(--t-fast);
+}
+
+.insert-dialog-input:focus {
+  border-color: var(--fg);
+}
+
+.insert-dialog-select-wrap {
+  display: flex;
+}
+
+.insert-dialog-select {
+  font-family: var(--font-ui);
+  font-size: 0.85rem;
+  color: var(--fg);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 0.5rem 0.65rem;
+  outline: none;
+  flex: 1;
+}
+
+.insert-dialog-select:focus {
+  border-color: var(--fg);
+}
+
+.insert-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.4rem;
+  margin-top: 0.25rem;
+}
+
+.insert-dialog-btn {
+  font-family: var(--font-ui);
+  font-size: 0.82rem;
+  padding: 0.4rem 0.9rem;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  transition: background var(--t-fast), border-color var(--t-fast);
+}
+
+.insert-dialog-btn.cancel {
+  color: var(--fg-secondary);
+}
+
+.insert-dialog-btn.cancel:hover {
+  background: var(--bg-elevated);
+}
+
+.insert-dialog-btn.ok {
+  background: var(--fg);
+  color: var(--bg);
+  border-color: var(--fg);
+  font-weight: 500;
+}
+
+.insert-dialog-btn.ok:hover {
+  opacity: 0.85;
+}
+
+/* === Embed detection feedback === */
+.embed-detected {
+  font-family: var(--font-ui);
+  font-size: 0.78rem;
+  min-height: 1.2em;
+}
+
+.embed-detected:empty {
+  display: none;
+}
+
+.embed-detected.ok {
+  color: var(--fg);
+}
+
+.embed-detected.err {
+  color: var(--fg-muted);
+}

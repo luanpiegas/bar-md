@@ -57,4 +57,24 @@ export const api = {
 
   renderPreview: (path: string) =>
     postJson<{ html: string }>("/api/preview/render", { path }),
+
+  uploadImage: async (file: File): Promise<{ url: string; name: string }> => {
+    const formData = new FormData();
+    formData.append("image", file);
+    const res = await fetch(apiUrl("/api/images/upload"), {
+      method: "POST",
+      headers: { "X-Editor-Token": token },
+      body: formData,
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: res.statusText }));
+      throw new Error((err as { error: string }).error ?? "upload failed");
+    }
+    return res.json() as Promise<{ url: string; name: string }>;
+  },
+
+  listImages: () => getJson<{ images: { name: string; url: string; size: number }[] }>("/api/images/list"),
+
+  deleteImage: (name: string) =>
+    postJson<{ deleted: boolean }>("/api/images/delete", { name }),
 };

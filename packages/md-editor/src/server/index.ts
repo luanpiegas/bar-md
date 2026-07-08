@@ -7,6 +7,7 @@ import { tokenAuth } from "./auth.js";
 import { fileRoutes } from "./routes/files.js";
 import { configRoutes } from "./routes/config.js";
 import { previewRoutes, createPreviewProvider } from "./routes/preview.js";
+import { imageRoutes } from "./routes/images.js";
 import { FileWatcher } from "./watcher.js";
 import type { PreviewProvider } from "../providers/preview/types.js";
 import type { WSMessage } from "./types.js";
@@ -58,6 +59,7 @@ export async function serveEditor(opts: ServeOptions): Promise<{ url: string; st
   if (previewProvider) {
     app.route("/api/preview", previewRoutes(cfg, previewProvider));
   }
+  app.route("/api/images", imageRoutes(cfg));
 
   // WebSocket clients
   const wsClients = new Set<WSClient>();

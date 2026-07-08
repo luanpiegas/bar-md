@@ -6,6 +6,7 @@ import { countWords, readingTime } from "./utils.js";
 import { el } from "./dom.js";
 import { parseFrontmatter, serializeFrontmatter, type FrontmatterData } from "./frontmatter.js";
 import { FrontmatterForm } from "./frontmatter-form.js";
+import { insertImage, insertCodeBlock, insertEmbed, setupImageHandlers } from "./insert.js";
 import type { ServerConfig, FileContent } from "../src/server/types.js";
 
 // === State ===
@@ -37,6 +38,7 @@ interface Shell {
   saveTextEl: HTMLElement;
   wordCountEl: HTMLElement;
   readingTimeEl: HTMLElement;
+  uploadProgressEl: HTMLElement;
   viewModeBtns: Record<ViewMode, HTMLButtonElement>;
 }
 
@@ -64,6 +66,9 @@ const ICONS = {
   preview: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`,
   external: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>`,
   refresh: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>`,
+  image: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>`,
+  code: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>`,
+  embed: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>`,
 };
 
 // === UI ===
@@ -108,9 +113,30 @@ function buildShell(): Shell {
   });
   themeBtn.addEventListener("click", toggleTheme);
 
+  // Insert button group (image, code, embed)
+  const btnImage = el("button", {
+    class: "toolbar-btn insert-btn",
+    title: "Insert image",
+    type: "button",
+    html: ICONS.image,
+  });
+  const btnCode = el("button", {
+    class: "toolbar-btn insert-btn",
+    title: "Insert code block",
+    type: "button",
+    html: ICONS.code,
+  });
+  const btnEmbed = el("button", {
+    class: "toolbar-btn insert-btn",
+    title: "Insert embed (YouTube/Spotify/Twitter)",
+    type: "button",
+    html: ICONS.embed,
+  });
+
   const toolbar = el("div", { class: "toolbar" }, [
     filenameEl,
     el("div", { class: "toolbar-actions" }, [
+      el("div", { class: "insert-group" }, [btnImage, btnCode, btnEmbed]),
       el("div", { class: "view-mode-group" }, [btnEditor, btnSplit, btnPreview]),
       themeBtn,
     ]),
@@ -166,9 +192,11 @@ function buildShell(): Shell {
 
   const wordCountEl = el("span", { class: "statusbar-item" }, ["0 words"]);
   const readingTimeEl = el("span", { class: "statusbar-item" }, ["1 min read"]);
+  const uploadProgressEl = el("span", { class: "statusbar-item upload-progress" }, []);
 
   const statusbar = el("div", { class: "statusbar" }, [
     saveStatusEl,
+    uploadProgressEl,
     el("span", { class: "statusbar-spacer" }),
     wordCountEl,
     readingTimeEl,
@@ -190,6 +218,7 @@ function buildShell(): Shell {
     saveTextEl,
     wordCountEl,
     readingTimeEl,
+    uploadProgressEl,
     viewModeBtns,
   };
 
@@ -432,6 +461,49 @@ async function main(): Promise<void> {
   });
   view = createEditorView(shell.editorInner, state);
   view.focus();
+
+  // Wire insert buttons
+  const btnImage = shell.toolbar.querySelector("[title='Insert image']") as HTMLButtonElement;
+  const btnCode = shell.toolbar.querySelector("[title='Insert code block']") as HTMLButtonElement;
+  const btnEmbed = shell.toolbar.querySelector("[title='Insert embed (YouTube/Spotify/Twitter)']") as HTMLButtonElement;
+
+  btnImage?.addEventListener("click", () => {
+    // Hidden file input for image upload
+    const fileInput = el("input", { type: "file", accept: "image/*" }) as HTMLInputElement;
+    fileInput.style.display = "none";
+    document.body.append(fileInput);
+    fileInput.addEventListener("change", async () => {
+      const f = fileInput.files?.[0];
+      if (f && view) {
+        try {
+          shell.uploadProgressEl.textContent = `Uploading ${f.name}…`;
+          await insertImage(f, view);
+          shell.uploadProgressEl.textContent = "";
+        } catch (err) {
+          shell.uploadProgressEl.textContent = `Upload failed: ${(err as Error).message}`;
+          setTimeout(() => { shell.uploadProgressEl.textContent = ""; }, 3000);
+        }
+      }
+      fileInput.remove();
+    });
+    fileInput.click();
+  });
+
+  btnCode?.addEventListener("click", () => {
+    if (view) insertCodeBlock(view);
+  });
+
+  btnEmbed?.addEventListener("click", () => {
+    if (view && config) insertEmbed(view, config.ssg);
+  });
+
+  // Set up drag-drop and paste image handlers
+  if (view) {
+    setupImageHandlers(view, (msg) => {
+      shell.uploadProgressEl.textContent = msg;
+      if (!msg) setTimeout(() => { shell.uploadProgressEl.textContent = ""; }, 2000);
+    });
+  }
 
   // WebSocket
   ws = new WSClient();
