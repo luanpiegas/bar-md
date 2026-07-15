@@ -1,6 +1,3 @@
 {
-  "files": [],
-  "references": [
-    { "path": "packages/md-editor" }
-  ]
+  "extends": "./packages/bar-md/tsconfig.json"
 }

@@ -1,20 +1,22 @@
-# md-editor
+# bar
 
 A local, framework-agnostic markdown editor for static site generator blogs.
 Run a UI locally to create or edit `.md` / `.mdx` posts in your Astro, Hugo,
 Eleventy, or Next.js project, then push the files to git as usual.
 
+Named after my cat Jade. But `bar` is what you type.
+
 ## Why
 
 Static site generators are great for shipping, but the writing experience is
-usually a plain text file and a terminal. `md-editor` gives you a focused,
+usually a plain text file and a terminal. `bar` gives you a focused,
 local UI with live preview, frontmatter form, SEO checks, image uploads, and
 embed insertion — without changing your project or adding runtime dependencies.
 
 ## Install
 
 ```sh
-bun add -d @md-editor/cli
+bun add -d bar-md
 ```
 
 ## Quick start
@@ -23,19 +25,19 @@ From your project root:
 
 ```sh
 # Open the most recent post
-npx md-editor
+bunx bar
 
 # Edit a specific file
-npx md-editor edit src/content/blog/my-post.md
+bunx bar edit src/content/blog/my-post.md
 
 # Create a new post (scaffolded from your frontmatter schema)
-npx md-editor new src/content/blog/new-post.md
+bunx bar new src/content/blog/new-post.md
 
 # List posts
-npx md-editor list
+bunx bar list
 
 # Scaffold a config file
-npx md-editor init
+bunx bar init
 ```
 
 The CLI starts a local server at `http://127.0.0.1:3000/?token=<random>` and
@@ -67,10 +69,10 @@ opens the editor in your browser. It auto-detects your SSG from project files.
 
 ## Configuration
 
-Create `md-editor.config.ts` in your project root (or run `md-editor init`):
+Create `bar.config.ts` in your project root (or run `bar init`):
 
 ```ts
-import { defineConfig } from "@md-editor/cli/config";
+import { defineConfig } from "bar-md/config";
 
 export default defineConfig({
   ssg: "astro",                          // auto-detected if omitted
@@ -138,39 +140,13 @@ Mark fields for SEO checks:
 | `Cmd/Ctrl+Shift+S` | Split view     |
 | `Cmd/Ctrl+Shift+P` | Preview only   |
 
-## Architecture
-
-```
-packages/md-editor/
-├── src/
-│   ├── cli/              # CLI entry point (edit, new, list, init)
-│   ├── server/           # Hono server: file API, image API, preview API, WebSocket
-│   ├── config/           # Config loader + SSG auto-detection
-│   ├── providers/
-│   │   ├── storage/      # StorageProvider interface + LocalStorageProvider
-│   │   └── preview/      # PreviewProvider interface + Astro/Static providers
-│   └── index.ts
-├── client/               # Vite-built editor UI
-│   ├── main.ts           # App entry
-│   ├── editor.ts         # CodeMirror 6 setup
-│   ├── frontmatter.ts    # YAML parse/serialize
-│   ├── frontmatter-form.ts # Schema-driven form
-│   ├── seo.ts            # SEO analyzer
-│   ├── seo-panel.ts      # SEO checklist UI
-│   ├── insert.ts         # Image upload, code block, embed insert
-│   ├── command-palette.ts # Cmd+K palette
-│   ├── api.ts            # API client
-│   ├── ws.ts             # WebSocket client
-│   └── styles/           # B/W minimalist theme
-└── dist/                 # Built output (client + CLI)
-```
-
 ## Development
 
 ```sh
 bun install
-bun run dev          # editor + vite + astro dev together
+bun run dev          # bar + Vite dev server
 bun run build        # build client + server → dist/
+bun run test         # run tests with bun test
 bun run typecheck    # tsc for server + client
 ```
 

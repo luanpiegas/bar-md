@@ -1,0 +1,71 @@
+{
+  "name": "bar-md",
+  "version": "0.1.0",
+  "author": "Luan Piegas",
+  "description": "A local, framework-agnostic markdown editor for static site generator blogs. Run a UI locally to create or edit .md posts in your project.",
+  "keywords": [
+    "markdown",
+    "editor",
+    "blog",
+    "ssg",
+    "cli",
+    "writing"
+  ],
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "bar": "dist/cli/index.js"
+  },
+  "main": "dist/cli/index.js",
+  "types": "src/index.ts",
+  "files": [
+    "dist",
+    "LICENSE",
+    "src/index.ts",
+    "src/config/types.ts"
+  ],
+  "engines": {
+    "bun": ">=1.1.0"
+  },
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "bun": "./src/index.ts",
+      "import": "./dist/cli/index.js"
+    },
+    "./config": {
+      "types": "./src/config/types.ts",
+      "bun": "./src/config/types.ts",
+      "import": "./dist/cli/index.js"
+    }
+  },
+  "scripts": {
+    "prepublishOnly": "bun run build",
+    "build": "bun run scripts/build.ts",
+    "dev": "bun run scripts/dev.ts",
+    "dev:server": "bun run src/server/dev-serve.ts",
+    "dev:client": "bunx vite",
+    "test": "bun test",
+    "test:watch": "bun test --watch",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.client.json"
+  },
+  "dependencies": {
+    "hono": "^4.6.10",
+    "js-yaml": "^5.2.1",
+    "marked": "^18.0.5"
+  },
+  "devDependencies": {
+    "@codemirror/commands": "^6.10.4",
+    "@codemirror/lang-markdown": "^6.5.0",
+    "@codemirror/language": "^6.12.4",
+    "@codemirror/language-data": "^6.5.2",
+    "@codemirror/state": "^6.7.1",
+    "@codemirror/view": "^6.43.6",
+    "@types/js-yaml": "^4.0.9",
+    "bun-types": "^1.2.0",
+    "chalk": "^5.6.2",
+    "codemirror": "^6.0.2",
+    "typescript": "^5.6.3",
+    "vite": "^8.1.3"
+  }
+}

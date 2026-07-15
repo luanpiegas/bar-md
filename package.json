@@ -1,19 +1,11 @@
 {
-  "name": "md-editor-monorepo",
+  "name": "bar-md-workspace",
   "private": true,
   "type": "module",
-  "workspaces": [
-    "packages/*",
-    "apps/*"
-  ],
   "scripts": {
-    "dev": "cd packages/md-editor && bun run scripts/dev.ts",
-    "dev:editor": "cd packages/md-editor && bun run scripts/dev.ts",
-    "dev:astro": "cd apps/astro-test && bun run dev",
-    "build": "cd packages/md-editor && bun run build",
-    "typecheck": "cd packages/md-editor && bun run typecheck"
-  },
-  "devDependencies": {
-    "typescript": "^5.6.3"
+    "dev": "cd packages/bar-md && bun run scripts/dev.ts",
+    "build": "cd packages/bar-md && bun run build",
+    "test": "cd packages/bar-md && bun run test",
+    "typecheck": "cd packages/bar-md && bun run typecheck"
   }
 }
